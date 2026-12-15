@@ -67,9 +67,20 @@ can-explain Y/N, cost check, debug-first notes.
   the page works with no execute-api URL in source.
 - **Local verification limit:** Docker daemon unavailable on the dev
   machine, so the container could not be run locally — proxy verification
-  is checkpoint 4 on the VPS (external-network load test). Template
-  reviewed statically; nginx envsubst behaviour (only defined env vars
-  substituted, `$proxy_add_x_forwarded_for` etc. preserved) relied on.
+  is checkpoint 4 on the VPS. Template reviewed statically; nginx
+  envsubst behaviour (only defined env vars substituted,
+  `$proxy_add_x_forwarded_for` etc. preserved) relied on.
+- **VPS verification (2026-12-15):** stack deployed on the VPS;
+  `curl http://127.0.0.1:18080/prod/status` returned live AWS queue data
+  through nginx (all zero except `vuln` DLQ = 1, the Phase 4 poison
+  message) — envsubst + proxy confirmed working. Two operator errors
+  caught: (1) `.env` first created one directory too high (compose
+  `../.env` is repo-root relative — error message named the exact path);
+  (2) Cloudflare public-hostname **Path** field must be left blank —
+  a stray `^/blog` regex would route only `/blog*` paths and break the
+  demo root and `/prod/*`.
+- **External verification:** pending public-hostname save + load test
+  from outside the VPS network.
 - **Edge policy (user):** existing tunnel on VPS, hostname
   `vuln-demo.pythonpaul.net`, public (no Access), rate-limit rule
   ~100 req/min/IP on `/prod/*`, existing US-only account rules inherited.

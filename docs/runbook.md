@@ -69,6 +69,13 @@ python3 -m pytest tests/ -q   # boto3 stubbed; no AWS calls, no AWS needed
 - **`/status` DLQ shows error** — IAM inline policy must include the DLQ
   ARNs in the SQS resource list (done in Spec 0001). Check
   `iam/lambda-inline-policy.json`.
+- **Tunnel hostname saved but demo returns 502 / won't load** — check the
+  public hostname's **Path** field is empty. Any regex there (e.g.
+  `^/blog`) restricts routing to matching paths only; the demo needs
+  `/` and `/prod/*`.
+- **Compose: env file ... not found** — the `env_file` path is
+  `../.env` relative to `frontend/`, i.e. the **repo root**. The error
+  message prints the absolute expected path.
 - **Poison message invisible but queue depth 0** — the message is in its
   Lambda retry cycle (`ApproximateNumberOfMessagesNotVisible` = 1). It
   redrives to the DLQ after `maxReceiveCount` (3) receives at the queue's
