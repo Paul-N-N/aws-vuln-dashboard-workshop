@@ -1,0 +1,14 @@
+# Self-host the live demo page on your LAN (e.g. on a homelab host)
+# Usage (from the frontend/ directory):
+#   docker compose up -d
+#   -> http://<host>:8080     (override port with DEMO_PORT=8090)
+# Stop: docker compose down
+services:
+  demo:
+    image: nginx:alpine
+    container_name: workshop-demo
+    ports:
+      - "${DEMO_PORT:-8080}:80"
+    volumes:
+      - ./:/usr/share/nginx/html:ro
+    restart: unless-stopped

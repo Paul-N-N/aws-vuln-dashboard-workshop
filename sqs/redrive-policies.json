@@ -1,0 +1,15 @@
+{
+  "_comment": "Replace 123456789012 with your AWS account ID and us-east-2 with your region.",
+  "vuln-queue": {
+    "deadLetterTargetArn": "arn:aws:sqs:us-east-2:123456789012:vuln-queue-dlq",
+    "maxReceiveCount": 3
+  },
+  "asset-queue": {
+    "deadLetterTargetArn": "arn:aws:sqs:us-east-2:123456789012:asset-queue-dlq",
+    "maxReceiveCount": 3
+  },
+  "exception-queue": {
+    "deadLetterTargetArn": "arn:aws:sqs:us-east-2:123456789012:exception-queue-dlq",
+    "maxReceiveCount": 3
+  }
+}

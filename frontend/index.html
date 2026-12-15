@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud Vulnerability Dashboard — Live Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+  .card { border: 1px solid #ddd; padding: 1rem; margin: 1rem 0; border-radius: 8px; }
+  .row { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+  input, select, button { padding: 0.5rem; font-size: 1rem; }
+  button { cursor: pointer; background: #007bff; color: #fff; border: none; border-radius: 4px; }
+  button:hover { background: #0056b3; }
+  button.secondary { background: #6c757d; }
+  .log, .feed { background: #f5f5f5; padding: 1rem; border-radius: 4px; font-family: monospace; font-size: 0.9rem; max-height: 260px; overflow-y: auto; }
+  .badge { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.8rem; margin: 0.1rem 0.3rem 0.1rem 0; }
+  .vuln { background: #f8d7da; color: #721c24; }
+  .asset { background: #d1ecf1; color: #0c5460; }
+  .exception { background: #fff3cd; color: #856404; }
+  .chip { display: inline-block; border: 1px solid #ccc; border-radius: 999px; padding: 0.25rem 0.7rem; margin-right: 0.5rem; font-size: 0.9rem; background: #fff; }
+  .chip b { font-variant-numeric: tabular-nums; }
+  .chip.alert { background: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid #e3e3e3; }
+  code { background: #eef; padding: 0.1rem 0.3rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>☁️ Cloud Vulnerability Dashboard — Live Demo</h1>
+<p>Self-hosted demo page → API Gateway endpoint: <code id="apiUrl"></code><br>
+   <small>Flow: this page → API Gateway → ingress Lambda → SNS → SQS → processor Lambdas → DynamoDB. Polls <code>GET /items</code> + <code>GET /status</code> every 3s.</small></p>
+
+<div class="card">
+  <h3>Queue status</h3>
+  <div id="statusChips">loading…</div>
+</div>
+
+<div class="row">
+  <input type="text" id="assetId" placeholder="Asset ID (e.g. asset-42)">
+  <select id="eventType">
+    <option value="vuln">vuln</option>
+    <option value="asset">asset</option>
+    <option value="exception">exception</option>
+  </select>
+  <input type="text" id="title" placeholder="Title (e.g. OpenSSL CVE)">
+  <select id="severity">
+    <option value="low">low</option>
+    <option value="medium">medium</option>
+    <option value="high">high</option>
+    <option value="critical">critical</option>
+  </select>
+  <button onclick="sendEvent()">Send Event</button>
+  <button class="secondary" onclick="burstEvents()">Mock Agent Burst (10)</button>
+</div>
+
+<div class="card">
+  <h3>Live feed — latest items in DynamoDB</h3>
+  <div class="feed" id="feed">No items yet — send an event above.</div>
+</div>
+
+<div class="card">
+  <h3>Recent submissions</h3>
+  <div id="log" class="log">No events yet…</div>
+</div>
+
+<script src="./config.js"></script>
+<script>
+  const apiParam = new URLSearchParams(location.search).get('api');
+  const API_BASE = (apiParam || window.API_BASE_URL || '').replace(/\/$/, '');
+  document.getElementById('apiUrl').textContent = API_BASE;
+
+  async function sendEvent() {
+    const body = {
+      event_type: document.getElementById('eventType').value,
+      asset_id: document.getElementById('assetId').value || 'asset-auto',
+      title: document.getElementById('title').value || 'workshop-event',
+      severity: document.getElementById('severity').value,
+      source: 'frontend'
+    };
+    try {
+      const res = await fetch(API_BASE, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      logEvent(body, await res.json());
+    } catch (e) {
+      logEvent(body, {error: String(e)});
+    }
+    refresh();
+  }
+
+  async function burstEvents() {
+    const types = ['vuln', 'asset', 'exception'];
+    for (let i = 0; i < 10; i++) {
+      const body = {
+        event_type: types[Math.floor(Math.random() * 3)],
+        asset_id: 'asset-' + Math.floor(Math.random() * 1000),
+        title: 'Mock Agent ' + i,
+        severity: ['low', 'medium', 'high', 'critical'][Math.floor(Math.random() * 4)],
+        source: 'mock-agent'
+      };
+      await fetch(API_BASE, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      }).catch(() => {});
+    }
+    logEvent({event_type: 'burst', asset_id: '(10 events)'}, {status: 'burst-sent'});
+    refresh();
+  }
+
+  function logEvent(sent, resp) {
+    const log = document.getElementById('log');
+    const entry = document.createElement('div');
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (sent.event_type || 'burst');
+    badge.textContent = sent.event_type || 'burst';
+    entry.appendChild(badge);
+    entry.appendChild(document.createTextNode(
+      new Date().toLocaleTimeString() + ' | ' + sent.asset_id + ' → ' + JSON.stringify(resp)));
+    log.prepend(entry);
+  }
+
+  function renderStatus(queues) {
+    const wrap = document.getElementById('statusChips');
+    wrap.replaceChildren();
+    for (const [label, q] of Object.entries(queues || {})) {
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (q.dlq > 0 ? ' alert' : '');
+      const name = document.createElement('b');
+      name.textContent = label;
+      chip.appendChild(name);
+      chip.appendChild(document.createTextNode(
+        `: queue ${q.queue ?? '?'} · DLQ ${q.dlq ?? (q.dlq_error ? 'error' : '?')}`));
+      wrap.appendChild(chip);
+    }
+  }
+
+  function renderFeed(items) {
+    const feed = document.getElementById('feed');
+    feed.replaceChildren();
+    if (!items || items.length === 0) {
+      feed.textContent = 'No items yet — send an event above.';
+      return;
+    }
+    const table = document.createElement('table');
+    const head = document.createElement('tr');
+    for (const h of ['time', 'type', 'asset (pk)', 'severity', 'title']) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      head.appendChild(th);
+    }
+    table.appendChild(head);
+    for (const item of items) {
+      const tr = document.createElement('tr');
+      const cells = [
+        (item.created_at || '').replace('T', ' ').replace('+00:00', 'Z'),
+        item.event_type || '',
+        item.pk || '',
+        item.severity || '',
+        item.title || ''
+      ];
+      for (const value of cells) {
+        const td = document.createElement('td');
+        td.textContent = value;  // textContent only — never inject item data as HTML
+        tr.appendChild(td);
+      }
+      table.appendChild(tr);
+    }
+    feed.appendChild(table);
+  }
+
+  async function refresh() {
+    try {
+      const [statusRes, itemsRes] = await Promise.all([
+        fetch(API_BASE + '/status'),
+        fetch(API_BASE + '/items?limit=20')
+      ]);
+      if (statusRes.ok) renderStatus((await statusRes.json()).queues);
+      if (itemsRes.ok) renderFeed((await itemsRes.json()).items);
+    } catch (e) {
+      document.getElementById('statusChips').textContent = 'status poll failed: ' + e;
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

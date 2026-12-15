@@ -1,0 +1,31 @@
+{
+  "Version": "2012-10-17",
+  "_comment": "Replace 123456789012 with your AWS account ID and us-east-2 with your region. Resources are scoped to this workshop's topic, queues (incl. DLQs) and table only.",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["sns:Publish"],
+      "Resource": "arn:aws:sns:us-east-2:123456789012:workshop-events"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "sqs:SendMessage", "sqs:GetQueueUrl", "sqs:ReceiveMessage",
+        "sqs:DeleteMessage", "sqs:GetQueueAttributes"
+      ],
+      "Resource": [
+        "arn:aws:sqs:us-east-2:123456789012:vuln-queue",
+        "arn:aws:sqs:us-east-2:123456789012:asset-queue",
+        "arn:aws:sqs:us-east-2:123456789012:exception-queue",
+        "arn:aws:sqs:us-east-2:123456789012:vuln-queue-dlq",
+        "arn:aws:sqs:us-east-2:123456789012:asset-queue-dlq",
+        "arn:aws:sqs:us-east-2:123456789012:exception-queue-dlq"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:Scan"],
+      "Resource": "arn:aws:dynamodb:us-east-2:123456789012:table/vuln-assets"
+    }
+  ]
+}
