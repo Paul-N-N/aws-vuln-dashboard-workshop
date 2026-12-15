@@ -1,0 +1,43 @@
+# nginx server config for the self-hosted demo.
+# The official nginx image envsubst-processes this template at container
+# start, replacing ${API_HOST} from the container environment (set via
+# the repo-root .env on the host — never commit it, never put it in
+# frontend/, which is the web root).
+# Example: API_HOST=<API_ID>.execute-api.<region>.amazonaws.com
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # proxy_pass uses a variable (from the environment), so resolve at runtime.
+    resolver 1.1.1.1 8.8.8.8 valid=300s;
+
+    # This template contains no secrets, but never serve it (or any .env) anyway.
+    location ~* \.(template|env)$ {
+        deny all;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # API Gateway stage "prod": /prod (exact) forwards to the stage root,
+    # /prod/... forwards under the stage.
+    location = /prod {
+        proxy_pass https://${API_HOST}/prod;
+        proxy_ssl_server_name on;
+        proxy_set_header Host ${API_HOST};
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /prod/ {
+        proxy_pass https://${API_HOST}/prod/;
+        proxy_ssl_server_name on;
+        proxy_set_header Host ${API_HOST};
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

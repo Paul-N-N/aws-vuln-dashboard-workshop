@@ -53,5 +53,27 @@ can-explain Y/N, cost check, debug-first notes.
   free usage). User Billing Console confirmation pending (target $0).
 - **Follow-up (verified):** poison message landed in vuln-queue-dlq
   (GET /status → vuln dlq=1). Phase 4 redrive verified. Purge DLQ to reset.
+
+## Feature: Spec 0002 — public demo via Cloudflare Tunnel (2026-12-15)
+
+- **Delegated (agent):** nginx reverse-proxy template (envsubst-injected
+  API host, deny rule for template/env files), compose stack bound to
+  loopback `127.0.0.1:18080` with repo-root `.env` env_file (outside the
+  web root — a `.env` inside `frontend/` would be web-served!), same-origin
+  `config.js` default (`/prod`) with `?api=` override for direct serving,
+  runbook Cloudflare section, README public-demo line.
+- **Prediction:** with `API_HOST` set on the VPS, `GET /prod/status`
+  through nginx returns the same JSON as the direct execute-api URL, and
+  the page works with no execute-api URL in source.
+- **Local verification limit:** Docker daemon unavailable on the dev
+  machine, so the container could not be run locally — proxy verification
+  is checkpoint 4 on the VPS (external-network load test). Template
+  reviewed statically; nginx envsubst behaviour (only defined env vars
+  substituted, `$proxy_add_x_forwarded_for` etc. preserved) relied on.
+- **Edge policy (user):** existing tunnel on VPS, hostname
+  `vuln-demo.pythonpaul.net`, public (no Access), rate-limit rule
+  ~100 req/min/IP on `/prod/*`, existing US-only account rules inherited.
+- **Can-explain / cost:** pending user checkpoint 3 + dashboard steps.
+  AWS stage throttling set as abuse ceiling (see below).
 - **AWS verification:** _pending — to be filled with /items + /status
   responses and Console cross-checks after deploy._

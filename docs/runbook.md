@@ -10,11 +10,13 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Option B — LAN Docker (e.g. on a homelab host):
+Option B — LAN Docker (e.g. on a homelab host). Requires a repo-root
+`.env` (above `frontend/`, never inside it) with
+`API_HOST=<API_ID>.execute-api.<region>.amazonaws.com`:
 
 ```bash
 cd frontend
-docker compose up -d        # http://<host>:8080  (DEMO_PORT=8090 to change)
+docker compose up -d        # http://<host>:18080  (DEMO_PORT=18081 to change)
 docker compose down         # stop
 ```
 
@@ -71,6 +73,44 @@ python3 -m pytest tests/ -q   # boto3 stubbed; no AWS calls, no AWS needed
   Lambda retry cycle (`ApproximateNumberOfMessagesNotVisible` = 1). It
   redrives to the DLQ after `maxReceiveCount` (3) receives at the queue's
   30s visibility timeout, plus poller backoff. Watch the DLQ chip.
+
+## Public demo via Cloudflare Tunnel (VPS)
+
+Author deployment: `https://vuln-demo.pythonpaul.net`, fronting a VPS that
+already runs `cloudflared`. Topology: Cloudflare edge → tunnel → nginx on
+`127.0.0.1:18080` (loopback only) → static page + `/prod/*` reverse proxy
+to API Gateway. The execute-api URL is never published. See
+`docs/spec/0002-cloudflare-tunnel-public-demo.md`.
+
+**On the VPS:**
+
+```bash
+git clone https://github.com/Paul-N-N/aws-vuln-dashboard-workshop.git
+cd aws-vuln-dashboard-workshop
+printf 'API_HOST=<API_ID>.execute-api.<region>.amazonaws.com\n' > .env
+cd frontend && docker compose up -d    # binds 127.0.0.1:18080 only
+```
+
+**In the Cloudflare dashboard (existing tunnel):**
+
+1. Zero Trust → Networks → Tunnels → your tunnel → **Public Hostnames →
+   Add** a public hostname: `<subdomain>.<domain>` → service
+   `http://localhost:18080`. (No `cloudflared` restart needed for
+   remote-managed tunnels.)
+2. Confirm any account-level rules you rely on (e.g. US-only traffic)
+   cover this hostname.
+3. Security → WAF → Rate limiting rules (free zone: one rule): match
+   hostname `<subdomain>.<domain>` AND path contains `/prod/` →
+   100 requests / 60 s / IP to start. (Polling alone is ~40/min/visitor;
+   tune after real traffic.) No Access policy — the demo is public.
+4. Verify from an external network (phone hotspot): page loads, send an
+   event, burst 10, watch feed + chips; confirm the execute-api URL does
+   not appear in page source. Check `docker compose logs demo` and the
+   tunnel logs in the dashboard if anything fails.
+5. **Kill switch:** delete the public hostname — demo offline instantly.
+
+Localhost python-server mode has no proxy, so pass the API directly:
+`http://localhost:8000/?api=https://<API_ID>.execute-api.<region>.amazonaws.com/prod`.
 
 ## Cost safety
 

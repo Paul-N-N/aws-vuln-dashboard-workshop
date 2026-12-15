@@ -1,14 +1,25 @@
-# Self-host the live demo page on your LAN (e.g. on a homelab host)
-# Usage (from the frontend/ directory):
-#   docker compose up -d
-#   -> http://<host>:8080     (override port with DEMO_PORT=8090)
-# Stop: docker compose down
+# Self-host the live demo page + API reverse proxy.
+#
+# Public via Cloudflare Tunnel (VPS): the tunnel forwards
+# https://vuln-demo.example.com -> http://localhost:18080, so nginx binds
+# to loopback ONLY (127.0.0.1) and is not directly reachable from the internet.
+#
+# LAN use: http://<host>:18080  (override with DEMO_PORT)
+#
+# Required: a repo-root .env file (one level ABOVE this frontend/ folder,
+# i.e. outside the web root) containing:
+#   API_HOST=<API_ID>.execute-api.<region>.amazonaws.com
+# The real API host is injected at container start via envsubst (see
+# nginx.conf.template) and must never be committed.
 services:
   demo:
     image: nginx:alpine
     container_name: workshop-demo
+    env_file:
+      - ../.env
     ports:
-      - "${DEMO_PORT:-8080}:80"
+      - "127.0.0.1:${DEMO_PORT:-18080}:80"
     volumes:
       - ./:/usr/share/nginx/html:ro
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     restart: unless-stopped

@@ -41,3 +41,5 @@ Thumbs.db
 *.key
 credentials
 .aws/
+.env
+.env.*

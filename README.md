@@ -15,15 +15,17 @@ both the tutorial and the evidence trail of that process.
 ## Live demo (self-hosted)
 
 ```bash
-cd frontend && python3 -m http.server 8000    # http://localhost:8000
-# or LAN:  cd frontend && docker compose up -d  # http://<host>:8080
+cd frontend && python3 -m http.server 8000    # http://localhost:8000/?api=<your-api-url>
+# or LAN:  cd frontend && docker compose up -d  # http://<host>:18080 (needs repo-root .env, see runbook)
+# or public via Cloudflare Tunnel on a VPS:  https://vuln-demo.pythonpaul.net  (see docs/runbook.md)
 ```
 
 Send events, fire a 10-event mock-agent burst, and watch the live feed
 (`GET /items`) and queue-status chips (`GET /status`) update every 3 s —
 the full pipeline: browser → API Gateway → ingress Lambda → SNS → SQS →
-processor Lambdas → DynamoDB. Set your API URL in `frontend/config.js`
-(or append `?api=<your-api-url>` to the page URL).
+processor Lambdas → DynamoDB. Behind nginx the page calls the same-origin
+`/prod` proxy by default (`frontend/config.js`); direct/localhost serving
+uses the `?api=<your-api-url>` page-URL override.
 
 ## Architecture
 
