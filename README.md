@@ -14,6 +14,8 @@ both the tutorial and the evidence trail of that process.
 
 ## Live demo (self-hosted)
 
+![Live demo page: queue status chips, event controls, and live DynamoDB feed populated by a mock-agent burst](docs/images/live-demo.png)
+
 ```bash
 cd frontend && python3 -m http.server 8000    # http://localhost:8000/?api=<your-api-url>
 # or LAN:  cd frontend && docker compose up -d  # http://<host>:18080 (needs repo-root .env, see runbook)
