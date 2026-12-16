@@ -39,3 +39,21 @@ here must follow these rules — they are the process being demonstrated.
   5 Lambdas (ingress + 3 processors + read), API `workshop-ingress-api`
   — see `aws-inventory.md`.
 - Demo page is **self-hosted** (localhost or LAN Docker), never AWS-hosted.
+
+## Git workflow
+
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/)
+  `type(scope): imperative summary` (e.g. `docs(spec): tunnel demo proxy`).
+  Enable the gate once per clone: `git config core.hooksPath .githooks`.
+  CI (`commit-check` workflow) re-validates every PR/push range.
+- Spec-first still rules: behavioural changes land in `docs/spec/` first,
+  then scoped implementation commits referencing the spec.
+
+### ✅ Always
+- Tests + spec/journal updates in the same change as behaviour changes
+
+### ⚠️ Ask first
+- New AWS services/resources (cost!), IAM policy changes, CI changes
+
+### 🚫 Never
+- Commit credentials, account IDs (placeholders only), or real endpoints
